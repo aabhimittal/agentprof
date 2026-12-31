@@ -38,16 +38,25 @@ def _rate_at(offset, usage, r):
     """USD per token at token position `offset` of the rendered prompt."""
     if offset < usage["cache_read"]:
         return r["cache_read"] / 1e6
+    # Within the written span, the API places 1h-TTL entries before 5m ones.
+    w1 = _w1h(usage)
+    if offset < usage["cache_read"] + w1:
+        return r["cache_write_1h"] / 1e6
     if offset < usage["cache_read"] + usage["cache_write"]:
         return r["cache_write"] / 1e6
     return r["in"] / 1e6
+
+
+def _w1h(usage):
+    return min(usage.get("cache_write_1h", 0) or 0, usage["cache_write"])
 
 
 def _span_cost(start, end, usage, r):
     """Integrate the per-position rate over [start, end) tokens."""
     total = 0.0
     pos = start
-    bounds = [usage["cache_read"], usage["cache_read"] + usage["cache_write"], float("inf")]
+    bounds = [usage["cache_read"], usage["cache_read"] + _w1h(usage),
+              usage["cache_read"] + usage["cache_write"], float("inf")]
     for b in bounds:
         if pos >= end:
             break
@@ -96,7 +105,7 @@ def analyze(events, source="", max_waste=18, min_bytes=256):
     steps = []
     waste = {}
     prev_hashes = []
-    totals = {"cost": 0.0, "in": 0, "out": 0, "cache_read": 0, "cache_write": 0, "calls": 0}
+    totals = {"cost": 0.0, "in": 0, "out": 0, "cache_read": 0, "cache_write": 0, "cache_write_1h": 0, "calls": 0}
 
     for idx, e in enumerate(llms):
         u = e["usage"]
@@ -182,6 +191,7 @@ def analyze(events, source="", max_waste=18, min_bytes=256):
         totals["out"] += u["output"]
         totals["cache_read"] += u["cache_read"]
         totals["cache_write"] += u["cache_write"]
+        totals["cache_write_1h"] += _w1h(u)
         totals["calls"] += 1
         prev_hashes = hashes
 

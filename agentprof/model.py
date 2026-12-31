@@ -44,6 +44,7 @@ def llm_event(eid, parent, t0, t1, model, usage, blocks, label=None):
             "output": usage.get("output", 0),
             "cache_read": usage.get("cache_read", 0),
             "cache_write": usage.get("cache_write", 0),
+            "cache_write_1h": usage.get("cache_write_1h", 0),
         },
         "blocks": blocks,
         "label": label or "assistant turn",

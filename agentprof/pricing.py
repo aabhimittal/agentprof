@@ -20,6 +20,7 @@ with open(_PATH, "r", encoding="utf-8") as _fh:
 MODELS = dict(TABLE["models"])
 CR_MULT = TABLE["default_cache_read_multiplier"]
 CW_MULT = TABLE["default_cache_write_multiplier"]
+CW1H_MULT = TABLE.get("default_cache_write_1h_multiplier", 2.0)
 UNPRICED = set()
 
 
@@ -58,12 +59,14 @@ def rates(model):
     """USD per 1M tokens: {in, out, cache_read, cache_write, priced}."""
     m = _lookup(model)
     if m is None:
-        return {"in": 0.0, "out": 0.0, "cache_read": 0.0, "cache_write": 0.0, "priced": False}
+        return {"in": 0.0, "out": 0.0, "cache_read": 0.0, "cache_write": 0.0,
+                "cache_write_1h": 0.0, "priced": False}
     return {
         "in": m["in"],
         "out": m["out"],
         "cache_read": m.get("cache_read", m["in"] * CR_MULT),
         "cache_write": m.get("cache_write", m["in"] * CW_MULT),
+        "cache_write_1h": m.get("cache_write_1h", m["in"] * CW1H_MULT),
         "priced": True,
     }
 
@@ -71,9 +74,12 @@ def rates(model):
 def cost(model, usage):
     """USD cost of one call. usage keys: input, output, cache_read, cache_write."""
     r = rates(model)
+    cw = usage.get("cache_write", 0)
+    cw1h = min(usage.get("cache_write_1h", 0) or 0, cw)
     return (
         usage.get("input", 0) * r["in"]
         + usage.get("output", 0) * r["out"]
         + usage.get("cache_read", 0) * r["cache_read"]
-        + usage.get("cache_write", 0) * r["cache_write"]
+        + (cw - cw1h) * r["cache_write"]
+        + cw1h * r["cache_write_1h"]
     ) / 1_000_000.0

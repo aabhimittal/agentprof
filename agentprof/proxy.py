@@ -109,7 +109,12 @@ def _label(b):
 
 def _usage_from(payload):
     u = (payload or {}).get("usage") or {}
+    cw = u.get("cache_creation_input_tokens", 0) or 0
+    cc = u.get("cache_creation")
+    w1 = (cc.get("ephemeral_1h_input_tokens", 0) or 0) if isinstance(cc, dict) else 0
+    extra = {"cache_write_1h": min(w1, cw)} if isinstance(cc, dict) else {}
     return {
+        **extra,
         "input": u.get("input_tokens", 0),
         "output": u.get("output_tokens", 0),
         "cache_read": u.get("cache_read_input_tokens", 0),
@@ -130,7 +135,7 @@ def _usage_from_sse(chunks):
             usage.update(_usage_from(ev.get("message")))
         elif ev.get("type") == "message_delta":
             u = _usage_from(ev)
-            for k in usage:
+            for k in u:
                 if u.get(k):
                     usage[k] = u[k]
     return usage
