@@ -53,12 +53,26 @@ def _label_for(name, inp):
     return name
 
 
+def _usage(usage):
+    cw = usage.get("cache_creation_input_tokens", 0) or 0
+    cc = usage.get("cache_creation")
+    w1 = (cc.get("ephemeral_1h_input_tokens", 0) or 0) if isinstance(cc, dict) else 0
+    return {
+        "input": usage.get("input_tokens", 0),
+        "output": usage.get("output_tokens", 0),
+        "cache_read": usage.get("cache_read_input_tokens", 0),
+        "cache_write": cw,
+        "cache_write_1h": min(w1, cw),
+    }
+
+
 def read(path):
     """Parse one transcript into normalized events."""
     events = []
     history = []          # ordered context blocks seen so far
     tool_by_use_id = {}   # tool_use_id -> tool event
     last_task_tool = [None]
+    by_msg_id = {}        # message.id -> llm event
     step_n = 0
     prev_step_id = None
 
@@ -114,7 +128,15 @@ def read(path):
                 usage.get(k) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
             )
             step_id = e.get("uuid") or ("step%d" % step_n)
-            if has_usage:
+            mid = msg.get("id")
+            seen = by_msg_id.get(mid) if mid else None
+            if seen is not None:
+                if has_usage:
+                    seen["usage"] = _usage(usage)
+                if ts:
+                    seen["t1"] = ts
+                prev_step_id = seen["id"]
+            elif has_usage:
                 step_n += 1
                 parent = last_task_tool[0] if sidechain else None
                 ev = llm_event(
@@ -123,16 +145,13 @@ def read(path):
                     t0=ts,
                     t1=ts,
                     model=msg.get("model"),
-                    usage={
-                        "input": usage.get("input_tokens", 0),
-                        "output": usage.get("output_tokens", 0),
-                        "cache_read": usage.get("cache_read_input_tokens", 0),
-                        "cache_write": usage.get("cache_creation_input_tokens", 0),
-                    },
+                    usage=_usage(usage),
                     blocks=list(history),
                     label="step %d%s" % (step_n, " (subagent)" if sidechain else ""),
                 )
                 events.append(ev)
+                if mid:
+                    by_msg_id[mid] = ev
                 prev_step_id = step_id
 
             # Assistant output joins the context; tool_use blocks open tool events.

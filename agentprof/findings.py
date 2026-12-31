@@ -27,7 +27,10 @@ def _recache_premium(steps):
     total = 0.0
     for s in steps:
         r = rates(s.get("model"))
-        total += s["usage"]["cache_write"] * (r["cache_write"] - r["cache_read"]) / 1e6
+        u = s["usage"]
+        w1 = min(u.get("cache_write_1h", 0) or 0, u["cache_write"])
+        total += ((u["cache_write"] - w1) * (r["cache_write"] - r["cache_read"])
+                  + w1 * (r["cache_write_1h"] - r["cache_read"])) / 1e6
     return total
 
 

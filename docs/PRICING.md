@@ -39,6 +39,10 @@ agentprof compare --pricing my-prices.json before.json after.json
 - `cache_read` defaults to 0.1 × `in`, `cache_write` to 1.25 × `in` — the Anthropic ratios. Set them
   explicitly for providers that bill differently; OpenAI-compatible endpoints have no write class at
   all, so `cache_write` is never charged on those calls regardless of what the table says.
+- `cache_write_1h` is the rate for cache writes with the one-hour TTL (the API reports them in
+  `usage.cache_creation.ephemeral_1h_input_tokens`). It defaults to 2 × `in` and can be overridden per
+  model. `cache_write` stays the 5-minute rate; in usage, `cache_write` is the total and
+  `cache_write_1h` the part of it written with the one-hour TTL (absent in older captures, read as 0).
 - Matching is exact first, then longest substring, so `"llama-3.3-70b": {...}` covers
   `meta-llama/Llama-3.3-70B-Instruct-Turbo` too.
 - For a self-hosted model where you genuinely want a cost view, divide your hourly instance cost by

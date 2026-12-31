@@ -29,7 +29,7 @@ def lines():
     def ts(dt):
         T[0] += dt
         import datetime
-        return datetime.datetime.utcfromtimestamp(T[0]).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        return datetime.datetime.fromtimestamp(T[0], datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
     def emit(obj):
